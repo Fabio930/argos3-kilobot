@@ -1,7 +1,7 @@
 #!/bin/bash
 # One launcher for every experiment variant (replaces runbatch.sh, run_seg.sh and run.sh).
-# batch runs from the repository root (results in results_loop_runs_<variant>/ there),
-# single writes the robot logs in the current folder.
+# batch runs from the repository root (parallel runs, processed data in proc_data/<family>/ there,
+# see loop_runs.sh); single writes the robot logs in the current folder.
 #
 #   ./run_exp.sh batch  <variant>                  full batch of the variant (loop_runs.sh)
 #   ./run_exp.sh single <variant> [key=value ...]  one run with the GUI
@@ -23,7 +23,7 @@ mode=$1
 variant=$2
 variants="id_static anon_static id_dynamic anon_dynamic id_confined anon_confined"
 
-usage() { sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+usage() { sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
 [[ -n "$mode" && " $variants " == *" $variant "* ]] || usage
 
 repo=$(cd "$(dirname "$0")" && pwd)

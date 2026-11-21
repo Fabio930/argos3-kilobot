@@ -85,14 +85,40 @@ Single run with the GUI:
 argos3 -c src/examples/experiments/kilobot_ALF_BestN.argos
 ```
 
-Batch (from the repository root; rebuilds `build/` first, results in `results_loop_runs_<variant>/`):
+Batch (from the repository root; rebuilds `build/` first):
 ```shell
+./run_exp.sh batch id_dynamic
+# same as
 ./src/examples/experiments/batch/loop_runs.sh src/examples/experiments/batch kilobot_ALF_BestN.argos id_dynamic
 ```
 
+The runs of a setting are started in parallel, as many as this machine can hold
+(`src/examples/experiments/batch/resources.sh`: CPUs, RAM, `MAX_JOBS`, `RUN_TIMEOUT`), each in its
+own folder under `.work/`; a run whose logs are not complete is discarded and run again by the next
+batch. The raw logs go to `<O|P|Ps>results_loop_runs_<variant>[_smallA|_bigA]/` (the prefix and the arena
+label are those the analysis scripts read). As soon as all the runs of a setting are there, the setting
+is processed in the background by `analysis/<family>/dump_results.py --leaf`, merged into
+`proc_data/<family>/` (`static`, `dynamic` or `segregation`) and its raw logs are deleted. The settings
+processed are listed in `proc_data/processed_settings.txt` and never run again, so a batch can be
+stopped and started again. `HOP_COUNT=1` writes to folders of its own (`..._hop-count`, `proc_data/dynamic_hop-count/`).
+
+External disk: before any run the batch looks for a disk mounted under `/media`, `/run/media` or `/mnt`
+(the one that already has `argos3-kilobot_quorum_analysis_data/`, otherwise the one with the most free
+space) and does not start if there is none (`ARCHIVE_DIR=<folder>` chooses it, `ARCHIVE_DIR=` runs
+without it). Below `MIN_FREE_GB` free here (20 GB by default) `proc_data/` is merged into
+`$ARCHIVE_DIR/proc_data/` (`analysis/merge_proc_data.py`), and at the end of the batch what is left goes
+there too. The settings already on the external disk are skipped as well.
+
 Analysis: `analysis/static`, `analysis/dynamic` and `analysis/segregation` contain the scripts of the
-corresponding experiments; run them from the folder that holds the result directories (renamed with the
-`Oresults_` / `Presults_` / `Psresults_` prefixes they expect).
+corresponding experiments. Run them from the repository root (or from `$ARCHIVE_DIR` once the data is
+there): they read `proc_data/<family>/`. `--data <folder>` reads another folder, and run from a folder
+that holds `proc_data/`, `msgs_data/`, ... directly they read that one, as before.
+```shell
+python3 analysis/dynamic/plot_results.py
+python3 analysis/static/plot_results.py --data /media/<user>/<disk>/argos3-kilobot_quorum_analysis_data/proc_data/static
+```
+To process again by hand raw logs kept elsewhere, run `analysis/<family>/dump_results.py` from the folder
+that holds the `*results_loop_runs_*` folders.
 
 Minitests (build, buffer unit tests under AddressSanitizer, short runs of every variant):
 ```shell
