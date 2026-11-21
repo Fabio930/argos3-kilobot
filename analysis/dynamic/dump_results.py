@@ -2,7 +2,6 @@ import data_extractor as dex
 import os
 import sys
 import logging
-import psutil
 from multiprocessing import Pool
 
 # Setup logging
@@ -35,25 +34,93 @@ def check_inputs():
         exit()
     return ticks
 
-# Process folder with retries and memory management
-def process_folder(task):
+def extract_task(task):
     base, agents_path, exp_length, communication, n_agents, threshold, delta_str, ticks_per_sec, msg_exp_time, msg_hops, k_sampling, sub_path = task
     results = dex.Results()
     results.ticks_per_sec = ticks_per_sec
     try:
         results.extract_k_data(base, agents_path, exp_length, communication, n_agents, threshold, delta_str, msg_exp_time, msg_hops, k_sampling, sub_path)
+    finally:
+        del results
+
+# Process folder with retries and memory management
+def process_folder(task):
+    sub_path = task[11]
+    try:
+        extract_task(task)
     except KeyError as e:
         logging.error(f"MemoryError processing {sub_path}: {e}")
     except Exception as e:
         logging.error(f"Error processing {sub_path}: {e}")
         logging.debug(f"Exception details: {e}", exc_info=True)
-    finally:
-        del results
     return sub_path
+
+def leaf_tasks(leaf, ticks_per_sec):
+    """Task of one setting folder: the same the folder walk in main builds for it."""
+    base, rel, lv = leaf_base_and_levels(leaf)
+    exp_length = int(lv["ExperimentLength"])
+    threshold = float(lv["Threshold"].replace('_', '.'))
+    delta_str = lv["GT"].replace('_', '.')
+    communication = int(lv["Rebroadcast"])
+    n_agents = int(lv["Robots"])
+    msg_exp_time = int(lv["MsgExpTime"])
+    # KSampling# is optional: without it k_sampling = 0
+    k_sampling = int(lv.get("KSampling", 0))
+    msg_hops = lv["MsgHops"]
+    agents_path = os.path.join(base, *rel[:5])
+    return [(base, agents_path, exp_length, communication, n_agents, threshold, delta_str, ticks_per_sec, msg_exp_time, msg_hops, k_sampling, leaf)]
+
+# --leaf <setting folder>: process only that folder, in this process (loop_runs.sh calls it as
+# soon as all the runs of a setting are there). The output goes to the current folder, as for the
+# folder walk. Exit status 1 if the processing fails, so the raw logs are not deleted.
+def pop_leaf_arg():
+    if "--leaf" not in sys.argv:
+        return None
+    i = sys.argv.index("--leaf")
+    if i + 1 >= len(sys.argv):
+        logging.error("--leaf needs a setting folder --EXIT--")
+        sys.exit(2)
+    leaf = sys.argv[i + 1]
+    del sys.argv[i:i + 2]
+    return os.path.abspath(leaf)
+
+def leaf_base_and_levels(leaf):
+    """Results folder holding the setting folder, and the <name>#<value> levels below it."""
+    parts = leaf.rstrip("/").split("/")
+    for i in range(len(parts) - 1, -1, -1):
+        if parts[i].lower().startswith(("oresults", "presults", "psresults")):
+            levels = {}
+            for p in parts[i + 1:]:
+                if "#" in p:
+                    name, value = p.split("#", 1)
+                    levels[name] = value
+            return "/".join(parts[:i + 1]), parts[i + 1:], levels
+    raise ValueError(f"{leaf} is not inside an Oresults_/Presults_/Psresults_ folder")
+
+def count_runs(leaf, n_agents):
+    return len([f for f in os.listdir(leaf) if f.endswith(".tsv")]) // max(1, n_agents)
+
+def process_leaf(leaf, ticks_per_sec):
+    try:
+        tasks = leaf_tasks(leaf, ticks_per_sec)
+        for task in tasks:
+            extract_task(task)
+    except (Exception, SystemExit) as e:
+        # SystemExit too: the extractor exits on a log longer than the experiment
+        logging.error(f"Processing failed for {leaf}: {e!r}")
+        logging.debug("Exception details", exc_info=True)
+        return 1
+    logging.info(f"Processed {leaf} ({len(tasks)} task{'s' if len(tasks) > 1 else ''})")
+    return 0
 
 def main():
     setup_logging()
+    leaf = pop_leaf_arg()
     ticks_per_sec = check_inputs()
+    if leaf is not None:
+        sys.exit(process_leaf(leaf, ticks_per_sec))
+    # Only the folder walk needs psutil
+    import psutil
 
     tasks = []
 

@@ -1,4 +1,4 @@
-import os, sys, logging, gc, psutil
+import os, sys, logging, gc
 import pandas as pd
 import data_extractor as dex
 from multiprocessing import Pool
@@ -50,23 +50,90 @@ def get_processed_keys():
     
     return done_keys
 
-def process_folder(task):
+def extract_task(task):
     base, exp_length, communication, n_agents, threshold, delta_str, msg_hops, msg_exp_time, k_sampling, k_samp_path, ticks_per_sec = task
     results = dex.Results()
     results.ticks_per_sec = ticks_per_sec
     try:
         results.extract_k_data(base, exp_length, communication, n_agents, threshold, delta_str, msg_hops, msg_exp_time, k_sampling, k_samp_path)
-    except (Exception, SystemExit) as e:
-        # anche SystemExit: un worker del Pool che esce perde il task e blocca l'attesa dei risultati
-        logging.error(f"Errore critico su {k_samp_path}: {e!r}")
     finally:
         del results
         gc.collect()
+
+def process_folder(task):
+    k_samp_path = task[9]
+    try:
+        extract_task(task)
+    except (Exception, SystemExit) as e:
+        # anche SystemExit: un worker del Pool che esce perde il task e blocca l'attesa dei risultati
+        logging.error(f"Errore critico su {k_samp_path}: {e!r}")
     return k_samp_path
+
+def leaf_tasks(leaf, ticks_per_sec):
+    """Task of one setting folder: the same the folder walk in main builds for it."""
+    base, rel, lv = leaf_base_and_levels(leaf)
+    exp_length = int(lv["ExperimentLength"])
+    communication = int(lv["Rebroadcast"])
+    n_agents = int(lv["Robots"])
+    threshold = float(lv["Threshold"].replace('_', '.'))
+    delta_str = lv["GT"].replace('_', '.')
+    msg_hops = int(lv["MsgHop"])
+    msg_exp_time = int(lv["MsgExpTime"])
+    # KSampling# is optional: without it the logs are in MsgExpTime# and k_sampling = 0
+    k_sampling = int(lv.get("KSampling", 0))
+    return [(base, exp_length, communication, n_agents, threshold, delta_str, msg_hops, msg_exp_time, k_sampling, leaf, ticks_per_sec)]
+
+# --leaf <setting folder>: process only that folder, in this process (loop_runs.sh calls it as
+# soon as all the runs of a setting are there). The output goes to the current folder, as for the
+# folder walk. Exit status 1 if the processing fails, so the raw logs are not deleted.
+def pop_leaf_arg():
+    if "--leaf" not in sys.argv:
+        return None
+    i = sys.argv.index("--leaf")
+    if i + 1 >= len(sys.argv):
+        logging.error("--leaf needs a setting folder --EXIT--")
+        sys.exit(2)
+    leaf = sys.argv[i + 1]
+    del sys.argv[i:i + 2]
+    return os.path.abspath(leaf)
+
+def leaf_base_and_levels(leaf):
+    """Results folder holding the setting folder, and the <name>#<value> levels below it."""
+    parts = leaf.rstrip("/").split("/")
+    for i in range(len(parts) - 1, -1, -1):
+        if parts[i].lower().startswith(("oresults", "presults", "psresults")):
+            levels = {}
+            for p in parts[i + 1:]:
+                if "#" in p:
+                    name, value = p.split("#", 1)
+                    levels[name] = value
+            return "/".join(parts[:i + 1]), parts[i + 1:], levels
+    raise ValueError(f"{leaf} is not inside an Oresults_/Presults_/Psresults_ folder")
+
+def count_runs(leaf, n_agents):
+    return len([f for f in os.listdir(leaf) if f.endswith(".tsv")]) // max(1, n_agents)
+
+def process_leaf(leaf, ticks_per_sec):
+    try:
+        tasks = leaf_tasks(leaf, ticks_per_sec)
+        for task in tasks:
+            extract_task(task)
+    except (Exception, SystemExit) as e:
+        # SystemExit too: the extractor exits on a log longer than the experiment
+        logging.error(f"Processing failed for {leaf}: {e!r}")
+        logging.debug("Exception details", exc_info=True)
+        return 1
+    logging.info(f"Processed {leaf} ({len(tasks)} task{'s' if len(tasks) > 1 else ''})")
+    return 0
 
 def main():
     setup_logging()
+    leaf = pop_leaf_arg()
     ticks_per_sec = check_inputs()
+    if leaf is not None:
+        sys.exit(process_leaf(leaf, ticks_per_sec))
+    # Only the folder walk needs psutil
+    import psutil
     
     logging.info("Analisi dati processati esistenti...")
     done_keys = get_processed_keys()
