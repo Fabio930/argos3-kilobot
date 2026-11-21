@@ -78,7 +78,9 @@ def main():
     parser.add_argument("--exclude-protocols", default="", help="Comma-separated protocol IDs to exclude")
     parser.add_argument("--exclude-tm", default="", help="Comma-separated Tm values to exclude")
     parser.add_argument("--exclude-columns", default="", help="Comma-separated column labels to exclude (e.g. LD25, HD25, HD100)")
+    parser.add_argument("--data", default=None, help="Folder with proc_data, msgs_data, ... (default: proc_data/dynamic if there, else the current folder)")
     args = parser.parse_args()
+    CSVres.DATA_DIR = args.data
     
     mode_arg = args.mode.strip().lower()
     if args.short and mode_arg == "diff":

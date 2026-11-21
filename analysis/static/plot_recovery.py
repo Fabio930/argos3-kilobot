@@ -10,7 +10,9 @@ def main():
     parser.add_argument("--exclude-protocols", default="", help="Comma-separated protocol IDs to exclude (e.g. P.0,O.2.0)")
     parser.add_argument("--exclude-tm", default="", help="Comma-separated Tm values to exclude (e.g. 60,120)")
     parser.add_argument("--short", default="", help="Use short plot layout when set to 's'")
+    parser.add_argument("--data", default=None, help="Folder with proc_data, msgs_data, ... (default: proc_data/static if there, else the current folder)")
     args = parser.parse_args()
+    CSVres.DATA_DIR = args.data
     exclude_protocols = [s.strip() for s in args.exclude_protocols.split(",") if s.strip()]
     exclude_tm = [s.strip() for s in args.exclude_tm.split(",") if s.strip()]
     short = [s.strip() for s in args.short.split(",") if s.strip()]

@@ -14,6 +14,19 @@ from lifelines.utils import median_survival_times
 from scipy.special import gamma
 from scipy.optimize import brentq
 
+# Folder with the processed data (proc_data, msgs_data, ...): the --data option of the plot scripts
+# (DATA_DIR), else proc_data/static under the current folder (the layout of loop_runs.sh, in the
+# repository or on the external disk), else the current folder.
+DATA_DIR = None
+
+def data_root():
+    if DATA_DIR:
+        return os.path.abspath(DATA_DIR)
+    batch_dir = os.path.join(os.path.abspath(""), "proc_data", "static")
+    if os.path.isdir(batch_dir):
+        return batch_dir
+    return os.path.abspath("")
+
 def _config_path(base, name):
     """Plot config: the copy in the working directory wins, otherwise the one next to this script."""
     local = os.path.join(base, name)
@@ -95,7 +108,7 @@ class Data:
 ###################################################
     def __init__(self) -> None:
         self.bases = []
-        self.base = os.path.abspath("")
+        self.base = data_root()
         for elem in sorted(os.listdir(self.base)):
             if elem in ["msgs_data", "proc_data", "rec_data", "dec_data", "encounters_data"]:
                 self.bases.append(os.path.join(self.base, elem))

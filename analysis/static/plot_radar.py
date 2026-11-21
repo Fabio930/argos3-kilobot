@@ -84,7 +84,9 @@ def main():
                              "'isoline' = old metric based on the Q=0.2/0.8 isolines")
     parser.add_argument("--acc-delta", type=float, default=None,
                         help="If set, the pairwise accuracy only uses pairs with |G - tau| <= delta (e.g. 0.1)")
+    parser.add_argument("--data", default=None, help="Folder with proc_data, msgs_data, ... (default: proc_data/static if there, else the current folder)")
     args = parser.parse_args()
+    CSVres.DATA_DIR = args.data
 
     exclude_protocols = [s.strip() for s in args.exclude_protocols.split(",") if s.strip()]
     exclude_tm = [s.strip() for s in args.exclude_tm.split(",") if s.strip()]

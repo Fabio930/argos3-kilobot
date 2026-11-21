@@ -33,7 +33,9 @@ def _init_worker(weib_images):
 def main():
     parser = argparse.ArgumentParser(description="Weibull fit of the raw recovery data.")
     parser.add_argument("--weib-images", action="store_true", help="Salva in weib_images/ i grafici Weibull vs Kaplan-Meier della run 1 di ogni configurazione (lento)")
+    parser.add_argument("--data", default=None, help="Folder with proc_data, msgs_data, ... (default: proc_data/static if there, else the current folder)")
     args = parser.parse_args()
+    CSVres.DATA_DIR = args.data
     setup_logging()
     csv_res = CSVres.Data()
     processed_keys = set()

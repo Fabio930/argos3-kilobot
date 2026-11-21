@@ -11,7 +11,9 @@ def main():
     
     parser.add_argument("--short", nargs='?', const="combined", default=False, 
                         help="Usa '--short' per uniti (3x3), oppure '--short split_interface' per dividere LI e SI.")
+    parser.add_argument("--data", default=None, help="Folder with proc_data, msgs_data, ... (default: proc_data/segregation if there, else the current folder)")
     args = parser.parse_args()
+    CSVres.DATA_DIR = args.data
     
     exclude_protocols = [s.strip() for s in args.exclude_protocols.split(",") if s.strip()]
     exclude_tm = [s.strip() for s in args.exclude_tm.split(",") if s.strip()]
