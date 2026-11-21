@@ -10,6 +10,7 @@ build
 *_data*/*
 *diagnostics_*/*
 *.tar.xz
-*_images*# batch runtime scratch
+*_images*
+# Batch runtime scratch (loop_runs.sh)
 .work/
 .batch.lock
