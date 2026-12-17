@@ -1,11 +1,21 @@
 {
-    "_help": "Selection for plot_results.py. A missing key or null plots every value found in the data. One figure per options x spatial_correlation x rebroadcast x msg_timeout; columns = m; rows = static r (ascending, top), linear, polynomial x0 (ascending, bottom).",
-    "options": [2, 5],
-    "spatial_correlation": [0, 1],
-    "rebroadcast": [1, 2],
-    "msg_timeout": [14, 29, 59, 120, 242],
-    "m": [3, 5, 9, 15],
-    "static_r": [0.8],
-    "linear": true,
-    "polynomial_x0": [0.6, 0.8]
+  "_keys": {
+    "options": "number of options: list the values to leave out",
+    "spatial_correlation": "0 / 1: the curves (black / red) to leave out",
+    "rebroadcast": "1 / 2: list the values to leave out",
+    "msg_timeout": "ARGoS message timeout in s (14, 29, 59, 120, 242): standard, one image each; condensed, the sub-rows of every control function",
+    "m": "voting messages: the columns to leave out (the agent-based boxes of a column have its m)",
+    "r": "value of the static r: the rows r=... to leave out",
+    "sp": "x0 of the polynomial: the rows p(q,x0) to leave out",
+    "direct": "true to leave out the row r(q)=q",
+    "note": "Empty lists and false: everything in the data is drawn."
+  },
+  "standard": {
+    "_help": "Images in proc_data/images/hybrid/options_<n>/rebroadcast_<r>/: one per message timeout; columns m, rows the control functions.",
+    "exclude": {"options": [], "spatial_correlation": [], "rebroadcast": [], "msg_timeout": [], "m": [], "r": [], "sp": [], "direct": false}
+  },
+  "condensed": {
+    "_help": "Images in proc_data/images/hybrid_condensed/: one per options and rebroadcast; columns m, rows the control functions with a sub-row per message timeout.",
+    "exclude": {"options": [], "spatial_correlation": [], "rebroadcast": [], "msg_timeout": [29,59,120], "m": [5,9], "r": [], "sp": [], "direct": false}
+  }
 }
